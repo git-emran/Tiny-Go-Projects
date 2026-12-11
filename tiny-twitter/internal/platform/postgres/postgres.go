@@ -3,7 +3,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"strings"
 
+	"github.com/git-emran/tiny-go-projects/tiny-twitter/db"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -23,4 +26,24 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 	return pool, nil
+}
+
+// Migrate applies the migrations that haven't run yet.
+func Migrate(url string) error {
+	src, err := iofs.New(db.Migrations, "migrations")
+	if err != nil {
+		return err
+	}
+
+	target := strings.Replace(url, "postgress://", "pgx5://", 1)
+	m, err := migrate.NewWithSourceInstance("iofs", src, target)
+	if err != nil {
+		return err
+	}
+
+	defer m.Close()
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return err
+	}
+	return nil
 }
